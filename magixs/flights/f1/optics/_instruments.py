@@ -12,21 +12,23 @@ def _coefficients_spacing() -> dict[int, u.Quantity]:
     """
     The polynomial which gives the ruling spacing along the grating.
 
-    :cite:t:`Champey2022` tabulate the ruling period at four positions
-    along the grating (their Table 4), so the cubic which passes through
-    all four is used.
+    The Zemax model of the instrument gives the spacing as a quartic in the
+    position along the grating, which reproduces the four ruling periods
+    tabulated by :cite:t:`Champey2022` (their Table 4).
+    The Zemax model measures the position toward the upstream end of the
+    grating and this package measures it toward the downstream end,
+    so the sign of the odd coefficients is reversed.
     """
-    position = [-32, 0, 32, 41] * u.mm
-    spacing = [541.6, 476.19, 415.01, 398.45] * u.nm
-    degree = len(position) - 1
-    coefficients = np.polynomial.polynomial.polyfit(
-        x=position.value,
-        y=spacing.value,
-        deg=degree,
-    )
+    coefficients = [
+        (1 / 2.1) * u.um,
+        1.97553109145e-3 * u.um / u.mm,
+        2.104850113814e-6 * u.um / u.mm**2,
+        1.751041711764e-9 * u.um / u.mm**3,
+        -5.58562373838e-11 * u.um / u.mm**4,
+    ]
     return {
-        power: coefficients[power] * spacing.unit / position.unit**power
-        for power in range(degree + 1)
+        power: (-1) ** power * coefficient
+        for power, coefficient in enumerate(coefficients)
     }
 
 
@@ -39,26 +41,12 @@ def design(
     The optical design of the instrument for the first flight, with perfect
     mirrors and a perfect grating.
 
-    The values are those published by :cite:t:`Champey2022`, with the
-    following exceptions, which are not published and are inferred here.
-
-    - The length of the paraboloid of the telescope is what remains of the
-      total length of the instrument, 2513 mm, once the three spans in
-      Figure 2 of :cite:t:`Champey2022` are subtracted from it.
-    - The length of the hyperboloid of the telescope is taken to be the
-      same as that of the paraboloid, which is longer than the beam needs.
-    - The length of the spectrometer mirrors is the length of the segment
-      over which :cite:t:`Champey2022` quote the figure of their mandrel.
-    - The position of the grating is the one where the image of a point is
-      the same distance from the grating along and across the dispersion.
-      It puts the sensor 645 mm past the midpoint between the spectrometer
-      mirrors, as in Figure 2 of :cite:t:`Champey2022`,
-      and it puts the ends of the beam on the grating at the first and
-      last positions of their Table 4.
-    - The width of the grating is a guess which is wider than the beam.
-    - The wavelength at the center of the sensor is chosen so that the
-      sensor spans both the short end of the passband, 6 Å, and the longest
-      wavelength :cite:t:`Savage2023` report, N VI at 29.5 Å.
+    The figure and the position of every optic are those of the Zemax model
+    of the instrument, with two exceptions.
+    The Zemax model has a slit at the focus of the telescope and a circular
+    entrance pupil, neither of which flew,
+    so the size of the slot and the width of the illuminated sector of the
+    telescope are those published by :cite:t:`Champey2022`.
 
     Parameters
     ----------
@@ -92,14 +80,55 @@ def design(
                 color="black",
             )
     """
+    # The paraboloid of the telescope is given by the curvature of its vertex
+    # and the hyperboloid is the one which is confocal with it,
+    # so the grazing angle at the plane where they meet fixes the focal length.
+    curvature_telescope = 0.8185354228071 / u.mm
+    radius_telescope = 73.061366 * u.mm
+    angle_telescope = np.arctan(1 / (curvature_telescope * radius_telescope))
+    focal_length = radius_telescope / np.tan(4 * angle_telescope)
     width_sector = 34 * u.deg
+
+    # The spectrometer mirrors are given by the curvature of their vertex
+    # and the radii of their ends, which fixes their length.
+    # The vertex of each is behind its focus by its own focal length.
+    curvature_spectrometer = 0.7254817753227345 / u.mm
+    radius_spectrometer_min = 39.39 * u.mm
+    radius_spectrometer_max = 41.74 * u.mm
+    length_spectrometer = (
+        (np.square(radius_spectrometer_max) - np.square(radius_spectrometer_min))
+        * curvature_spectrometer
+        / 2
+    )
+    distance_vertex = 652.58 * u.mm
+    distance_spectrometer = distance_vertex - 1 / (2 * curvature_spectrometer)
+
+    # The origin of the grating is given by its distance from the vertex of
+    # the second spectrometer mirror and from the axis,
+    # and its surface by its inclination to the axis.
+    coefficients_spacing = _coefficients_spacing()
+    distance_grating = distance_vertex - 479.8960739504 * u.mm
+    offset_grating = 31.97628008202 * u.mm
+    inclination_grating = (90 - 84.10918499306) * u.deg
+    angle_central = np.arctan2(
+        offset_grating,
+        distance_spectrometer - distance_grating,
+    )
+    angle_grazing = inclination_grating - angle_central
+
+    # The sensor is perpendicular to the line from the origin of the grating
+    # to its center, which fixes the wavelength that lands there.
+    angle_sensor = (90 - 85.1680524805) * u.deg
+    wavelength_center = coefficients_spacing[0] * (
+        np.cos(angle_grazing) - np.cos(angle_sensor)
+    )
 
     return magixs.optics.Instrument(
         telescope_mirror=magixs.optics.TelescopeMirror(
-            focal_length=1091 * u.mm,
-            radius=73.06 * u.mm,
-            length_primary=(2513 - 1091 - 652 - 645) * u.mm,
-            length_secondary=125 * u.mm,
+            focal_length=focal_length.to(u.mm),
+            radius=radius_telescope,
+            length_primary=120 * u.mm,
+            length_secondary=120 * u.mm,
             angle_start=-width_sector / 2,
             angle_stop=width_sector / 2,
         ),
@@ -107,23 +136,25 @@ def design(
             half_width=na.Cartesian2dVectorArray(3.84, 10.6) * u.mm / 2,
         ),
         spectrometer_mirror=magixs.optics.SpectrometerMirror(
-            radius_min=39.21 * u.mm,
-            radius_max=41.91 * u.mm,
-            length=80 * u.mm,
+            radius_min=radius_spectrometer_min,
+            radius_max=radius_spectrometer_max,
+            length=length_spectrometer.to(u.mm),
         ),
         grating=magixs.optics.Grating(
-            coefficients_spacing=_coefficients_spacing(),
+            coefficients_spacing=coefficients_spacing,
             diffraction_order=1,
             position_start=-32 * u.mm,
             position_stop=41 * u.mm,
             width=25 * u.mm,
-            angle_grazing=2 * u.deg,
-            distance=174 * u.mm,
+            angle_grazing=angle_grazing.to(u.deg),
+            distance=distance_grating,
+            offset=offset_grating,
         ),
         sensor=magixs.optics.Sensor(
-            wavelength_center=17 * u.AA,
+            wavelength_center=wavelength_center.to(u.AA),
+            distance=480.1883704296 * u.mm,
         ),
-        distance_spectrometer=652 * u.mm,
+        distance_spectrometer=distance_spectrometer.to(u.mm),
         wavelength=na.linspace(6, 24, axis="wavelength", num=num_wavelength) * u.AA,
         field=na.Cartesian2dVectorArray(
             x=na.linspace(-1, 1, axis="field_x", num=num_field),

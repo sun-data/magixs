@@ -20,6 +20,7 @@ import magixs
             width=25 * u.mm,
             angle_grazing=2 * u.deg,
             distance=174 * u.mm,
+            offset=32 * u.mm,
         ),
     ],
 )

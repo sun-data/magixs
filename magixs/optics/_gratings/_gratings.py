@@ -79,6 +79,14 @@ class AbstractGrating(
 
     @property
     @abc.abstractmethod
+    def offset(self) -> u.Quantity | na.AbstractScalar:
+        """
+        The distance from the axis of the instrument to the origin of the
+        grating.
+        """
+
+    @property
+    @abc.abstractmethod
     def material(self) -> None | optika.materials.AbstractMaterial:
         """
         The material of the grating.
@@ -208,6 +216,12 @@ class Grating(
     """
     The axial distance from the midpoint between the two spectrometer
     mirrors to the origin of the grating.
+    """
+
+    offset: u.Quantity | na.AbstractScalar = 0 * u.mm
+    """
+    The distance from the axis of the instrument to the origin of the
+    grating.
     """
 
     material: None | optika.materials.AbstractMaterial = None

@@ -66,8 +66,25 @@ class TestDesign:
         """
         z_spectrometer = instrument.z_slot + instrument.distance_spectrometer
         distance_sensor = instrument.position_sensor.z - z_spectrometer
-        assert np.isclose(instrument.length, 2513 * u.mm, atol=2 * u.mm)
+        assert np.isclose(instrument.length, 2513 * u.mm, rtol=0.005)
         assert np.isclose(distance_sensor, 645 * u.mm, atol=2 * u.mm)
+
+    def test_telescope_mirror(self, instrument: magixs.optics.Instrument):
+        """
+        The design gives only the paraboloid of the telescope, so compare
+        the hyperboloid which follows from it, and the radii of the ends of
+        both mirrors, to those of the Zemax model.
+        """
+        mirror = instrument.telescope_mirror
+        primary = mirror.primary
+        secondary = mirror.secondary
+        curvature = 0.8176202027694 / u.mm
+        assert np.isclose(np.abs(secondary.sag.radius), 1 / curvature, rtol=1e-8)
+        assert np.isclose(secondary.sag.conic, -1.00223999425, rtol=1e-9)
+        radius_outer = primary.aperture.radius_outer
+        radius_inner = secondary.aperture.radius_inner
+        assert np.isclose(radius_outer, 75.0411209 * u.mm, atol=1 * u.nm)
+        assert np.isclose(radius_inner, 67.007036 * u.mm, atol=1 * u.nm)
 
     def test_spectrometer_mirrors(self, instrument: magixs.optics.Instrument):
         """

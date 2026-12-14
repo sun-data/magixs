@@ -9,6 +9,7 @@ import magixs
     argvalues=[
         magixs.optics.Sensor(
             wavelength_center=17 * u.AA,
+            distance=480 * u.mm,
         ),
     ],
 )

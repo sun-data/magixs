@@ -131,17 +131,24 @@ class AbstractInstrument(
         """
         The position of the origin of the grating.
 
-        The origin of the grating is on the central ray of the beam: the
-        one which leaves the second spectrometer mirror halfway between its
-        ends and heads for its focus.
         The beam crosses the axis at the slot, so past the slot it is on the
         opposite side of the axis from the illuminated sector of the
         telescope.
         """
         z = self.z_slot + self.distance_spectrometer + self.grating.distance
-        angle = self.spectrometer_mirror.angle_center
-        x = -(self.z_focus_spectrometer - z) * np.tan(angle)
+        x = -self.grating.offset
         return na.Cartesian3dVectorArray(x=x, y=0 * x, z=z)
+
+    @property
+    def angle_central(self) -> u.Quantity | na.AbstractScalar:
+        """
+        The angle between the axis and the central ray of the beam which
+        converges from the second spectrometer mirror: the ray which passes
+        the origin of the grating on its way to the focus of that mirror.
+        """
+        position = self.position_grating
+        z = self.z_focus_spectrometer - position.z
+        return np.arctan2(-position.x, z).to(u.deg)
 
     @property
     def distance_grating_focus(self) -> u.Quantity | na.AbstractScalar:
@@ -149,9 +156,9 @@ class AbstractInstrument(
         The distance from the origin of the grating to the focus of the
         second spectrometer mirror, measured along the central ray.
         """
-        z = self.position_grating.z
-        angle = self.spectrometer_mirror.angle_center
-        return (self.z_focus_spectrometer - z) / np.cos(angle)
+        position = self.position_grating
+        z = self.z_focus_spectrometer - position.z
+        return np.sqrt(np.square(position.x) + np.square(z))
 
     @property
     def angle_grating(self) -> u.Quantity | na.AbstractScalar:
@@ -161,8 +168,7 @@ class AbstractInstrument(
         The central ray climbs toward the axis and the grating lies beneath
         it, so the grating is steeper than the ray by the grazing angle.
         """
-        angle = self.spectrometer_mirror.angle_center
-        return angle + self.grating.angle_grazing
+        return self.angle_central + self.grating.angle_grazing
 
     def angle_diffracted(
         self,
@@ -184,9 +190,8 @@ class AbstractInstrument(
         """
         The position of the center of the sensor.
 
-        The sensor is as far from the grating as the focus of the second
-        spectrometer mirror is, measured along the central ray of the
-        wavelength which lands on its center.
+        It is on the central ray of the wavelength which lands on its
+        center, after that ray is diffracted by the grating.
         """
         angle = self.angle_diffracted(self.sensor.wavelength_center)
         direction = na.Cartesian3dVectorArray(
@@ -194,7 +199,7 @@ class AbstractInstrument(
             y=0 * np.sin(angle),
             z=np.cos(angle),
         )
-        return self.position_grating + self.distance_grating_focus * direction
+        return self.position_grating + self.sensor.distance * direction
 
     @property
     def length(self) -> u.Quantity | na.AbstractScalar:

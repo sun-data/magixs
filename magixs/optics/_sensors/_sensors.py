@@ -26,6 +26,11 @@ class Sensor(
     sensor.
     """
 
+    distance: u.Quantity | na.AbstractScalar = 0 * u.mm
+    """
+    The distance from the origin of the grating to the center of the sensor.
+    """
+
     @property
     def surface(self) -> optika.sensors.ImagingSensor:
         """
