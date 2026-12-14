@@ -33,6 +33,9 @@ def design(
     The illuminated sector of the telescope is the widest part of the
     entrance aperture of the Zemax model, a circle centered on the mirror.
 
+    The exposure time is that of the first flight,
+    since no published value for the second flight was found.
+
     With no slot, the field of view is limited across the dispersion by the
     height of the sensor and along the dispersion by the length of the
     grating, which the beam leaves a few arcminutes from the axis.

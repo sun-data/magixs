@@ -75,6 +75,10 @@ def design(
     so the size of the slot and the width of the illuminated sector of the
     telescope are those published by :cite:t:`Champey2022`.
 
+    The exposure time is the 2 second cadence of the flight,
+    since the sensor was read out in frame-transfer mode with no gap
+    between the images :cite:p:`Savage2023`.
+
     Parameters
     ----------
     num_wavelength
@@ -181,6 +185,7 @@ def design(
         sensor=magixs.optics.Sensor(
             wavelength_center=wavelength_center.to(u.AA),
             distance=480.1883704296 * u.mm,
+            timedelta_exposure=2 * u.s,
         ),
         distance_spectrometer=distance_spectrometer.to(u.mm),
         wavelength=_grid(6 * u.AA, 24 * u.AA, axis="wavelength", num=num_wavelength),
