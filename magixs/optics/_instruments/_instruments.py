@@ -41,16 +41,20 @@ class AbstractInstrument(
 
     @property
     @abc.abstractmethod
-    def slot(self) -> AbstractSlot:
+    def slot(self) -> None | AbstractSlot:
         """
         A model of the slot at the focus of the telescope.
+        If :obj:`None`, there is no slot and the field stop is the patch of
+        sky given by :attr:`field_half_width`.
         """
 
     @property
     @abc.abstractmethod
-    def spectrometer_mirror(self) -> AbstractSpectrometerMirror:
+    def spectrometer_mirror(self) -> None | AbstractSpectrometerMirror:
         """
         A model of the two spectrometer mirrors, which are identical.
+        If :obj:`None`, there are no spectrometer mirrors and the telescope
+        feeds the grating directly.
         """
 
     @property
@@ -75,6 +79,17 @@ class AbstractInstrument(
         spectrometer mirrors.
         This is also the axial distance from that midpoint to the focus of
         the second spectrometer mirror.
+        It is ignored if there are no spectrometer mirrors.
+        """
+
+    @property
+    @abc.abstractmethod
+    def field_half_width(self) -> None | na.AbstractCartesian2dVectorArray:
+        """
+        The angular half-width of the patch of sky which is the field stop
+        if there is no slot, along the dispersion direction, :math:`x`,
+        and along the cross-dispersion direction, :math:`y`.
+        It is ignored if there is a slot.
         """
 
     @property
@@ -119,23 +134,32 @@ class AbstractInstrument(
         return self.telescope_mirror.focal_length
 
     @property
-    def z_focus_spectrometer(self) -> u.Quantity | na.AbstractScalar:
+    def z_focus(self) -> u.Quantity | na.AbstractScalar:
         """
-        The axial position of the focus of the second spectrometer mirror,
-        where the beam would converge if the grating were removed.
+        The axial position of the focus of the beam which converges onto
+        the grating, where it would come to a focus if the grating were
+        removed.
+
+        This is the focus of the second spectrometer mirror,
+        or the focus of the telescope if there are no spectrometer mirrors.
         """
-        return self.z_slot + 2 * self.distance_spectrometer
+        result = self.z_slot
+        if self.spectrometer_mirror is not None:
+            result = result + 2 * self.distance_spectrometer
+        return result
 
     @property
     def position_grating(self) -> na.Cartesian3dVectorArray:
         """
         The position of the origin of the grating.
 
-        The beam crosses the axis at the slot, so past the slot it is on the
-        opposite side of the axis from the illuminated sector of the
-        telescope.
+        The grating is at negative :math:`x`.
+        The beam crosses the axis at the focus of the telescope,
+        so with spectrometer mirrors the illuminated sector of the telescope
+        is at positive :math:`x`, and without them it is at negative
+        :math:`x`.
         """
-        z = self.z_slot + self.distance_spectrometer + self.grating.distance
+        z = self.z_focus - self.grating.distance
         x = -self.grating.offset
         return na.Cartesian3dVectorArray(x=x, y=0 * x, z=z)
 
@@ -143,21 +167,21 @@ class AbstractInstrument(
     def angle_central(self) -> u.Quantity | na.AbstractScalar:
         """
         The angle between the axis and the central ray of the beam which
-        converges from the second spectrometer mirror: the ray which passes
-        the origin of the grating on its way to the focus of that mirror.
+        converges onto the grating: the ray which passes the origin of the
+        grating on its way to the focus of the beam.
         """
         position = self.position_grating
-        z = self.z_focus_spectrometer - position.z
+        z = self.z_focus - position.z
         return np.arctan2(-position.x, z).to(u.deg)
 
     @property
     def distance_grating_focus(self) -> u.Quantity | na.AbstractScalar:
         """
         The distance from the origin of the grating to the focus of the
-        second spectrometer mirror, measured along the central ray.
+        beam which converges onto it, measured along the central ray.
         """
         position = self.position_grating
-        z = self.z_focus_spectrometer - position.z
+        z = self.z_focus - position.z
         return np.sqrt(np.square(position.x) + np.square(z))
 
     @property
@@ -210,7 +234,43 @@ class AbstractInstrument(
         return self.telescope_mirror.length_primary + self.position_sensor.z
 
     @property
-    def surface_spectrometer_entrance(self) -> optika.surfaces.Surface:
+    def surface_object(self) -> None | optika.surfaces.Surface:
+        """
+        The patch of sky which is the field stop if there is no slot,
+        or :obj:`None` if there is a slot or if :attr:`field_half_width` is
+        not given.
+
+        The Sun is at infinity, so the aperture of this surface is in
+        direction cosines instead of lengths.
+        """
+        half_width = self.field_half_width
+        if self.slot is not None or half_width is None:
+            return None
+        return optika.surfaces.Surface(
+            name="sun",
+            aperture=optika.apertures.RectangularAperture(
+                half_width=np.sin(half_width).to(u.dimensionless_unscaled),
+            ),
+            is_field_stop=True,
+        )
+
+    @property
+    def surface_slot(self) -> None | optika.surfaces.Surface:
+        """
+        The slot, moved to the focus of the telescope,
+        or :obj:`None` if there is no slot.
+        """
+        if self.slot is None:
+            return None
+        return dataclasses.replace(
+            self.slot.surface,
+            transformation=na.transformations.Cartesian3dTranslation(
+                z=self.z_slot,
+            ),
+        )
+
+    @property
+    def surface_spectrometer_entrance(self) -> None | optika.surfaces.Surface:
         """
         A transparent plane just upstream of the first spectrometer mirror.
 
@@ -219,7 +279,11 @@ class AbstractInstrument(
         behind the slot, and once on the mirror itself.
         The raytrace takes the nearer crossing, so the rays are first
         carried to this plane, from which the mirror is the nearer one.
+
+        This is :obj:`None` if there are no spectrometer mirrors.
         """
+        if self.spectrometer_mirror is None:
+            return None
         distance = 0.9 * self.spectrometer_mirror.distance_min
         return optika.surfaces.Surface(
             name="spectrometer entrance",
@@ -229,11 +293,14 @@ class AbstractInstrument(
         )
 
     @property
-    def surface_spectrometer_mirror_1(self) -> optika.surfaces.Surface:
+    def surface_spectrometer_mirror_1(self) -> None | optika.surfaces.Surface:
         """
         The first spectrometer mirror, which is confocal with the telescope
-        and collimates the light diverging from the slot.
+        and collimates the light diverging from the slot,
+        or :obj:`None` if there are no spectrometer mirrors.
         """
+        if self.spectrometer_mirror is None:
+            return None
         surface = self.spectrometer_mirror.surface
         return dataclasses.replace(
             surface,
@@ -247,11 +314,14 @@ class AbstractInstrument(
         )
 
     @property
-    def surface_spectrometer_mirror_2(self) -> optika.surfaces.Surface:
+    def surface_spectrometer_mirror_2(self) -> None | optika.surfaces.Surface:
         """
         The second spectrometer mirror, which faces the first and focuses
-        the collimated beam.
+        the collimated beam,
+        or :obj:`None` if there are no spectrometer mirrors.
         """
+        if self.spectrometer_mirror is None:
+            return None
         surface = self.spectrometer_mirror.surface
         return dataclasses.replace(
             surface,
@@ -261,7 +331,7 @@ class AbstractInstrument(
                     surface.transformation,
                     na.transformations.Cartesian3dRotationY(180 * u.deg),
                     na.transformations.Cartesian3dTranslation(
-                        z=self.z_focus_spectrometer,
+                        z=self.z_focus,
                     ),
                 ]
             ),
@@ -320,26 +390,25 @@ class AbstractInstrument(
 
         The paraboloid of the telescope is the pupil stop and the slot is
         the field stop.
+        If there is no slot, the field stop is the patch of sky given by
+        :attr:`field_half_width`.
         The pupil is a thin sector of an annulus, so normalized pupil
         coordinates are polar.
 
         This is a cached property that is only computed once.
         """
-        slot = dataclasses.replace(
-            self.slot.surface,
-            transformation=na.transformations.Cartesian3dTranslation(
-                z=self.z_slot,
-            ),
-        )
-        surfaces = [
-            *self.telescope_mirror.surfaces,
-            slot,
-            self.surface_spectrometer_entrance,
-            self.surface_spectrometer_mirror_1,
-            self.surface_spectrometer_mirror_2,
-            self.surface_grating,
-        ]
+        surfaces = [*self.telescope_mirror.surfaces]
+        if self.slot is not None:
+            surfaces.append(self.surface_slot)
+        if self.spectrometer_mirror is not None:
+            surfaces += [
+                self.surface_spectrometer_entrance,
+                self.surface_spectrometer_mirror_1,
+                self.surface_spectrometer_mirror_2,
+            ]
+        surfaces.append(self.surface_grating)
         return optika.systems.SequentialSystem(
+            object=self.surface_object,
             surfaces=surfaces,
             sensor=self.surface_sensor,
             grid_input=optika.vectors.ObjectVectorArray(
@@ -359,13 +428,18 @@ class Instrument(
     """
     A model of the entire optical system.
 
-    Sunlight is focused by a Wolter-I telescope onto a slot.
+    On the first flight, sunlight is focused by a Wolter-I telescope onto a
+    slot.
     Past the slot, a pair of identical grazing-incidence paraboloids relays
     the slot at unit magnification: the first collimates the diverging beam
     and the second focuses it.
     A planar varied-line-space grating in the converging beam then
     disperses the light onto a CCD sensor, which records an image of the
     slot in every spectral line.
+
+    On the second flight there is no slot and there are no spectrometer
+    mirrors: the grating is in the converging beam of the telescope,
+    and the sensor records an image of the Sun in every spectral line.
 
     The optic axis is the :math:`z` axis, and the origin is the center of
     the intersection plane of the telescope.
@@ -379,16 +453,6 @@ class Instrument(
     A model of the mirror of the Wolter-I telescope.
     """
 
-    slot: AbstractSlot = dataclasses.MISSING
-    """
-    A model of the slot at the focus of the telescope.
-    """
-
-    spectrometer_mirror: AbstractSpectrometerMirror = dataclasses.MISSING
-    """
-    A model of the two spectrometer mirrors, which are identical.
-    """
-
     grating: AbstractGrating = dataclasses.MISSING
     """
     A model of the diffraction grating.
@@ -399,12 +463,35 @@ class Instrument(
     A model of the CCD sensor.
     """
 
+    slot: None | AbstractSlot = None
+    """
+    A model of the slot at the focus of the telescope.
+    If :obj:`None`, there is no slot and the field stop is the patch of sky
+    given by :attr:`field_half_width`.
+    """
+
+    spectrometer_mirror: None | AbstractSpectrometerMirror = None
+    """
+    A model of the two spectrometer mirrors, which are identical.
+    If :obj:`None`, there are no spectrometer mirrors and the telescope
+    feeds the grating directly.
+    """
+
     distance_spectrometer: u.Quantity | na.AbstractScalar = 0 * u.mm
     """
     The axial distance from the slot to the midpoint between the two
     spectrometer mirrors.
     This is also the axial distance from that midpoint to the focus of the
     second spectrometer mirror.
+    It is ignored if there are no spectrometer mirrors.
+    """
+
+    field_half_width: None | na.AbstractCartesian2dVectorArray = None
+    """
+    The angular half-width of the patch of sky which is the field stop
+    if there is no slot, along the dispersion direction, :math:`x`,
+    and along the cross-dispersion direction, :math:`y`.
+    It is ignored if there is a slot.
     """
 
     wavelength: None | u.Quantity | na.AbstractScalar = None

@@ -8,8 +8,15 @@ from 6 to 24 Angstroms.
 
 This Python package models the optical system of MaGIXS using :mod:`optika`
 and :mod:`named_arrays`.
-It is built from the published descriptions of the instrument,
+It is built from the published descriptions of the instrument and from the
+Zemax model of its optical design,
 and it is not a product of the MaGIXS team.
+
+The instrument has flown twice, and there is a model of each flight:
+:func:`magixs.flights.f1.optics.design` for the flight of 2021 July 30,
+which imaged a slot through a pair of spectrometer mirrors,
+and :func:`magixs.flights.f2.optics.design` for the flight of 2024 July 16,
+in which the telescope fed the grating directly.
 
 Installation
 ============

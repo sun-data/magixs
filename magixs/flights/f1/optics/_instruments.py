@@ -136,14 +136,12 @@ def design(
     # The origin of the grating is given by its distance from the vertex of
     # the second spectrometer mirror and from the axis,
     # and its surface by its inclination to the axis.
+    # The focus of that mirror is in front of its vertex by its focal length.
     coefficients_spacing = _coefficients_spacing()
-    distance_grating = distance_vertex - 479.8960739504 * u.mm
+    distance_grating = 479.8960739504 * u.mm - 1 / (2 * curvature_spectrometer)
     offset_grating = 31.97628008202 * u.mm
     inclination_grating = (90 - 84.10918499306) * u.deg
-    angle_central = np.arctan2(
-        offset_grating,
-        distance_spectrometer - distance_grating,
-    )
+    angle_central = np.arctan2(offset_grating, distance_grating)
     angle_grazing = inclination_grating - angle_central
 
     # The sensor is perpendicular to the line from the origin of the grating
@@ -177,7 +175,7 @@ def design(
             position_stop=41 * u.mm,
             width=25 * u.mm,
             angle_grazing=angle_grazing.to(u.deg),
-            distance=distance_grating,
+            distance=distance_grating.to(u.mm),
             offset=offset_grating,
         ),
         sensor=magixs.optics.Sensor(
