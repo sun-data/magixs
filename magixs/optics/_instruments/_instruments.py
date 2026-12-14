@@ -96,6 +96,11 @@ class AbstractInstrument(
     def pupil(self) -> None | na.AbstractCartesian2dVectorArray:
         """
         A default grid of pupil positions to trace through the system.
+
+        A normalized pupil is read in polar coordinates:
+        its first component is the azimuth around the illuminated sector
+        of the telescope and its second is the distance from the inner
+        edge of the sector to the outer.
         """
 
     @property
@@ -310,6 +315,8 @@ class AbstractInstrument(
 
         The paraboloid of the telescope is the pupil stop and the slot is
         the field stop.
+        The pupil is a thin sector of an annulus, so normalized pupil
+        coordinates are polar.
 
         This is a cached property that is only computed once.
         """
@@ -335,6 +342,7 @@ class AbstractInstrument(
                 field=self.field,
                 pupil=self.pupil,
             ),
+            coordinates_pupil="polar",
             kwargs_plot=self.kwargs_plot,
         )
 
@@ -407,6 +415,11 @@ class Instrument(
     pupil: None | na.AbstractCartesian2dVectorArray = None
     """
     A default grid of pupil positions to trace through the system.
+
+    A normalized pupil is read in polar coordinates:
+    its first component is the azimuth around the illuminated sector
+    of the telescope and its second is the distance from the inner
+    edge of the sector to the outer.
     """
 
     kwargs_plot: None | dict[str, Any] = None

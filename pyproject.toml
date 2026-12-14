@@ -18,7 +18,7 @@ classifiers = [
 dependencies = [
     "astropy",
     "named-arrays~=2.15",
-    "optika~=3.9",
+    "optika~=3.11",
     "msfc-ccd~=1.2",
 ]
 dynamic = ["version"]

@@ -67,7 +67,8 @@ def design(
     num_field
         The number of field positions along each axis of the default grid.
     num_pupil
-        The number of pupil positions along each axis of the default grid.
+        The number of pupil positions around the azimuth and along the
+        radius of the default grid.
 
     Examples
     --------
@@ -129,7 +130,7 @@ def design(
             y=na.linspace(-1, 1, axis="field_y", num=num_field),
         ),
         pupil=na.Cartesian2dVectorArray(
-            x=na.linspace(-1, 1, axis="pupil_x", num=num_pupil),
-            y=na.linspace(-1, 1, axis="pupil_y", num=num_pupil),
+            x=na.linspace(-1, 1, axis="pupil_azimuth", num=num_pupil),
+            y=na.linspace(-1, 1, axis="pupil_radius", num=num_pupil),
         ),
     )

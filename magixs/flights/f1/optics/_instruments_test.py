@@ -178,9 +178,12 @@ class TestDesign:
 
     def test_system(self, instrument: magixs.optics.Instrument):
         """
-        The default grid, in normalized coordinates, must reach the sensor.
+        The default grid, in normalized coordinates, must reach the sensor,
+        and nearly all of it must do so from the center of the field,
+        since the polar pupil follows the illuminated sector.
         """
         rays = instrument.system.rayfunction_default.outputs
-        assert np.any(rays.unvignetted)
         center = dict(field_x=2, field_y=2)
-        assert np.all(np.any(rays.unvignetted[center], axis=("pupil_x", "pupil_y")))
+        axis = ("pupil_azimuth", "pupil_radius")
+        fraction = rays.unvignetted[center].mean(axis)
+        assert np.all(fraction > 0.8)
