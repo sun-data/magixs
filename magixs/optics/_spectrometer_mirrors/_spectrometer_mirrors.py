@@ -126,17 +126,29 @@ class AbstractSpectrometerMirror(
 
         The surface opens toward :math:`+z`, so it collimates the light
         which diverges from its focus at the origin.
+
+        The light strikes the inside of the paraboloid,
+        so the sag is that of a paraboloid which opens toward :math:`-z`,
+        turned halfway around the :math:`y` axis.
+        This is the same surface as a paraboloid which opens toward
+        :math:`+z`, but its front, the side a coating is applied to,
+        is the one which faces the light.
         """
         p = self.parameter
         return optika.surfaces.Surface(
             name="spectrometer mirror",
-            sag=optika.sags.ParabolicSag(focal_length=p),
+            sag=optika.sags.ParabolicSag(focal_length=-p),
             material=self._material,
             aperture=optika.apertures.AnnularAperture(
                 radius_inner=self.radius_min,
                 radius_outer=self.radius_max,
             ),
-            transformation=na.transformations.Cartesian3dTranslation(z=-p),
+            transformation=na.transformations.TransformationList(
+                [
+                    na.transformations.Cartesian3dRotationY(180 * u.deg),
+                    na.transformations.Cartesian3dTranslation(z=-p),
+                ]
+            ),
         )
 
 

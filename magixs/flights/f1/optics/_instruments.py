@@ -32,6 +32,33 @@ def _coefficients_spacing() -> dict[int, u.Quantity]:
     }
 
 
+def _grid(
+    start: float | u.Quantity,
+    stop: float | u.Quantity,
+    axis: str,
+    num: int,
+) -> na.AbstractScalar:
+    """
+    A grid of evenly spaced points which includes both ends of an interval,
+    or the middle of the interval if there is only one point.
+
+    Parameters
+    ----------
+    start
+        The start of the interval.
+    stop
+        The end of the interval.
+    axis
+        The name of the axis of the grid.
+    num
+        The number of points in the grid.
+    """
+    if num == 1:
+        center = (start + stop) / 2
+        return na.linspace(center, center, axis=axis, num=num)
+    return na.linspace(start, stop, axis=axis, num=num)
+
+
 def design(
     num_wavelength: int = 5,
     num_field: int = 5,
@@ -52,11 +79,14 @@ def design(
     ----------
     num_wavelength
         The number of wavelengths in the default grid.
+        If one, it is the middle of the passband.
     num_field
         The number of field positions along each axis of the default grid.
+        If one, it is the center of the field.
     num_pupil
         The number of pupil positions around the azimuth and along the
         radius of the default grid.
+        If one, it is the center of the illuminated sector.
 
     Examples
     --------
@@ -155,13 +185,13 @@ def design(
             distance=480.1883704296 * u.mm,
         ),
         distance_spectrometer=distance_spectrometer.to(u.mm),
-        wavelength=na.linspace(6, 24, axis="wavelength", num=num_wavelength) * u.AA,
+        wavelength=_grid(6 * u.AA, 24 * u.AA, axis="wavelength", num=num_wavelength),
         field=na.Cartesian2dVectorArray(
-            x=na.linspace(-1, 1, axis="field_x", num=num_field),
-            y=na.linspace(-1, 1, axis="field_y", num=num_field),
+            x=_grid(-1, 1, axis="field_x", num=num_field),
+            y=_grid(-1, 1, axis="field_y", num=num_field),
         ),
         pupil=na.Cartesian2dVectorArray(
-            x=na.linspace(-1, 1, axis="pupil_azimuth", num=num_pupil),
-            y=na.linspace(-1, 1, axis="pupil_radius", num=num_pupil),
+            x=_grid(-1, 1, axis="pupil_azimuth", num=num_pupil),
+            y=_grid(-1, 1, axis="pupil_radius", num=num_pupil),
         ),
     )

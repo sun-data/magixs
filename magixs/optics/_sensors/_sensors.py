@@ -31,6 +31,11 @@ class Sensor(
     The distance from the origin of the grating to the center of the sensor.
     """
 
+    timedelta_exposure: u.Quantity | na.AbstractScalar = 0 * u.s
+    """
+    The exposure time of the sensor.
+    """
+
     @property
     def surface(self) -> optika.sensors.ImagingSensor:
         """
@@ -42,6 +47,7 @@ class Sensor(
             width_pixel=self.width_pixel,
             axis_pixel=na.Cartesian2dVectorArray("detector_x", "detector_y"),
             num_pixel=self.num_pixel_active,
+            timedelta_exposure=self.timedelta_exposure,
             read_noise=self.readout_noise,
             material=self.material,
             aperture_mechanical=optika.apertures.RectangularAperture(

@@ -1,3 +1,4 @@
+import dataclasses
 import pytest
 import numpy as np
 import astropy.units as u
@@ -50,6 +51,23 @@ def _trace(
         normalized_pupil=False,
     )
     return rays.outputs
+
+
+def test_design_single() -> None:
+    """
+    A default grid with one point along every axis must be the center of
+    the passband, of the field, and of the pupil, which reaches the sensor.
+    """
+    instrument = magixs.flights.f1.optics.design(
+        num_wavelength=1,
+        num_field=1,
+        num_pupil=1,
+    )
+    assert np.all(instrument.wavelength == 15 * u.AA)
+    assert np.all(instrument.field == 0)
+    assert np.all(instrument.pupil == 0)
+    rays = instrument.system.rayfunction_default.outputs
+    assert np.all(rays.unvignetted)
 
 
 @pytest.mark.parametrize(
@@ -204,3 +222,43 @@ class TestDesign:
         axis = ("pupil_azimuth", "pupil_radius")
         fraction = rays.unvignetted[center].mean(axis)
         assert np.all(fraction > 0.8)
+
+    def test_coatings(self, instrument: magixs.optics.Instrument):
+        """
+        The light must strike the front of every optic,
+        so that the system can be traced once the optics are coated.
+        """
+        material = optika.materials.MultilayerMirror(
+            layers=optika.materials.Layer(
+                chemical="Ni",
+                thickness=30 * u.nm,
+            ),
+            substrate=optika.materials.Layer(
+                chemical="SiO2",
+                thickness=10 * u.mm,
+            ),
+        )
+        instrument = dataclasses.replace(
+            instrument,
+            telescope_mirror=dataclasses.replace(
+                instrument.telescope_mirror,
+                material=material,
+            ),
+            spectrometer_mirror=dataclasses.replace(
+                instrument.spectrometer_mirror,
+                material=material,
+            ),
+            grating=dataclasses.replace(
+                instrument.grating,
+                material=material,
+            ),
+        )
+        rays = _trace(
+            instrument=instrument,
+            wavelength=15 * u.AA,
+            field=na.Cartesian2dVectorArray(0, 0) * u.arcmin,
+        )
+        rays = rays[{instrument.system.axis_surface: ~0}]
+        assert np.all(rays.unvignetted)
+        assert np.all(rays.intensity > 0)
+        assert np.all(rays.intensity < 1)
