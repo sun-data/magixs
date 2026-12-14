@@ -396,7 +396,26 @@ class AbstractInstrument(
         coordinates are polar.
 
         This is a cached property that is only computed once.
+
+        Raises
+        ------
+        ValueError
+            If there is a slot and no spectrometer mirrors,
+            since the grating would then be in front of the slot,
+            or if there is neither a slot nor a :attr:`field_half_width`,
+            since the system would then have no field stop.
         """
+        if self.slot is not None:
+            if self.spectrometer_mirror is None:
+                raise ValueError(
+                    "an instrument with a slot must have spectrometer mirrors, "
+                    "set `spectrometer_mirror` or set `slot` to `None`."
+                )
+        elif self.field_half_width is None:
+            raise ValueError(
+                "an instrument without a slot has no field stop, "
+                "set `field_half_width` to the half-width of the field of view."
+            )
         surfaces = [*self.telescope_mirror.surfaces]
         if self.slot is not None:
             surfaces.append(self.surface_slot)

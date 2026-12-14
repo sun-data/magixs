@@ -1,3 +1,4 @@
+import dataclasses
 import pytest
 import numpy as np
 import astropy.units as u
@@ -50,6 +51,19 @@ def _trace(
         normalized_pupil=False,
     )
     return rays.outputs
+
+
+def test_system_invalid() -> None:
+    """
+    An instrument with no field stop, or with a slot in front of which the
+    grating would be, must be rejected instead of traced.
+    """
+    f1 = magixs.flights.f1.optics.design()
+    f2 = magixs.flights.f2.optics.design()
+    with pytest.raises(ValueError, match="no field stop"):
+        dataclasses.replace(f2, field_half_width=None).system
+    with pytest.raises(ValueError, match="must have spectrometer mirrors"):
+        dataclasses.replace(f1, spectrometer_mirror=None).system
 
 
 @pytest.mark.parametrize(
@@ -196,3 +210,13 @@ class TestDesign:
         axis = ("pupil_azimuth", "pupil_radius")
         fraction = rays.unvignetted[center].mean(axis)
         assert np.all(fraction > 0.8)
+
+    def test_plate_scale_system(self, instrument: magixs.optics.Instrument):
+        """
+        The field stop must be narrow enough along the dispersion for the
+        plate scale of the whole field to be close to that of its center.
+        """
+        result = instrument.system.plate_scale()
+        assert np.all(result.x > 4 * u.arcsec / u.pix)
+        assert np.all(result.x < 10 * u.arcsec / u.pix)
+        assert np.allclose(result.y, 2.8 * u.arcsec / u.pix, rtol=0.05)

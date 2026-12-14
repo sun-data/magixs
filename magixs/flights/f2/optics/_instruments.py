@@ -39,8 +39,10 @@ def design(
     With no slot, the field of view is limited across the dispersion by the
     height of the sensor and along the dispersion by the length of the
     grating, which the beam leaves a few arcminutes from the axis.
-    The field stop of this model is a square patch of sky as wide as the
-    sensor is tall, which is wider than what the grating passes.
+    The field stop of this model is a patch of sky as wide across the
+    dispersion as the sensor is tall, and 15 arcminutes in half-width along
+    the dispersion, which is where no ray from the sky reaches the sensor
+    of this model.
 
     Parameters
     ----------
@@ -104,7 +106,7 @@ def design(
     angle_sensor = grating.angle_diffracted(sensor.wavelength_center)
     wavelength_center = grating.spacing * (np.cos(angle_grazing) - np.cos(angle_sensor))
 
-    # The field stop is a square patch of sky as wide as the sensor is tall.
+    # The field stop is as wide across the dispersion as the sensor is tall.
     height_sensor = sensor.num_pixel_active.y * sensor.width_pixel
     focal_length = f1.telescope_mirror.focal_length
     angle_field = np.arctan2(height_sensor / 2, focal_length).to(u.arcmin)
@@ -128,5 +130,8 @@ def design(
             wavelength_center=wavelength_center.to(u.AA),
         ),
         distance_spectrometer=0 * u.mm,
-        field_half_width=na.Cartesian2dVectorArray(angle_field, angle_field),
+        field_half_width=na.Cartesian2dVectorArray(
+            x=15 * u.arcmin,
+            y=angle_field,
+        ),
     )
