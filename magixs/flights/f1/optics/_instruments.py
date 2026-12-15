@@ -95,7 +95,8 @@ def design(
     Examples
     --------
 
-    Plot the layout of the instrument in the plane of the dispersion.
+    Plot the layout of the instrument in the plane of the dispersion,
+    with the rays from the center of the field at three wavelengths.
 
     .. jupyter-execute::
 
@@ -103,15 +104,22 @@ def design(
         import astropy.visualization
         import magixs
 
-        instrument = magixs.flights.f1.optics.design()
+        instrument = magixs.flights.f1.optics.design(
+            num_wavelength=3,
+            num_field=1,
+            num_pupil=5,
+        )
 
         with astropy.visualization.quantity_support():
             fig, ax = plt.subplots(figsize=(9, 3), constrained_layout=True)
             instrument.system.plot(
                 ax=ax,
                 components=("z", "x"),
-                plot_rays=False,
                 color="black",
+                kwargs_rays=dict(
+                    color="tab:blue",
+                    linewidth=0.5,
+                ),
             )
     """
     # The paraboloid of the telescope is given by the curvature of its vertex
