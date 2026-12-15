@@ -87,6 +87,13 @@ class TestDesign:
         assert np.isclose(instrument.length, 2513 * u.mm, rtol=0.005)
         assert np.isclose(distance_sensor, 645 * u.mm, atol=2 * u.mm)
 
+    def test_exposure(self, instrument: magixs.optics.Instrument):
+        """
+        The exposure time must reach the sensor of the optical system.
+        """
+        result = instrument.system.sensor.timedelta_exposure
+        assert result == 2 * u.s
+
     def test_telescope_mirror(self, instrument: magixs.optics.Instrument):
         """
         The design gives only the paraboloid of the telescope, so compare
@@ -132,9 +139,9 @@ class TestDesign:
         )
         assert np.all(rays.unvignetted)
 
-        # past the object plane, which is the intersection plane of the
-        # telescope, the rays never travel backward between surfaces
-        z = rays.position.z[{system.axis_surface: slice(1, None)}]
+        # the rays start at the entrance of the telescope
+        # and never travel backward between surfaces
+        z = rays.position.z
         assert np.all(np.diff(z, axis=system.axis_surface) > 0 * u.mm)
 
         # the beam fits on the ruled area of the grating

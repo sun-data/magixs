@@ -73,8 +73,8 @@ class AbstractGrating(
     @abc.abstractmethod
     def distance(self) -> u.Quantity | na.AbstractScalar:
         """
-        The axial distance from the midpoint between the two spectrometer
-        mirrors to the origin of the grating.
+        The axial distance from the origin of the grating to the focus of
+        the beam which converges onto it.
         """
 
     @property
@@ -214,8 +214,8 @@ class Grating(
 
     distance: u.Quantity | na.AbstractScalar = 0 * u.mm
     """
-    The axial distance from the midpoint between the two spectrometer
-    mirrors to the origin of the grating.
+    The axial distance from the origin of the grating to the focus of the
+    beam which converges onto it.
     """
 
     offset: u.Quantity | na.AbstractScalar = 0 * u.mm

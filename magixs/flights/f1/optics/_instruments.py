@@ -75,6 +75,10 @@ def design(
     so the size of the slot and the width of the illuminated sector of the
     telescope are those published by :cite:t:`Champey2022`.
 
+    The exposure time is the 2 second cadence of the flight,
+    since the sensor was read out in frame-transfer mode with no gap
+    between the images :cite:p:`Savage2023`.
+
     Parameters
     ----------
     num_wavelength
@@ -91,7 +95,8 @@ def design(
     Examples
     --------
 
-    Plot the layout of the instrument in the plane of the dispersion.
+    Plot the layout of the instrument in the plane of the dispersion,
+    with the rays from the center of the field at three wavelengths.
 
     .. jupyter-execute::
 
@@ -99,15 +104,22 @@ def design(
         import astropy.visualization
         import magixs
 
-        instrument = magixs.flights.f1.optics.design()
+        instrument = magixs.flights.f1.optics.design(
+            num_wavelength=3,
+            num_field=1,
+            num_pupil=5,
+        )
 
         with astropy.visualization.quantity_support():
             fig, ax = plt.subplots(figsize=(9, 3), constrained_layout=True)
             instrument.system.plot(
                 ax=ax,
                 components=("z", "x"),
-                plot_rays=False,
                 color="black",
+                kwargs_rays=dict(
+                    color="tab:blue",
+                    linewidth=0.5,
+                ),
             )
     """
     # The paraboloid of the telescope is given by the curvature of its vertex
@@ -136,14 +148,12 @@ def design(
     # The origin of the grating is given by its distance from the vertex of
     # the second spectrometer mirror and from the axis,
     # and its surface by its inclination to the axis.
+    # The focus of that mirror is in front of its vertex by its focal length.
     coefficients_spacing = _coefficients_spacing()
-    distance_grating = distance_vertex - 479.8960739504 * u.mm
+    distance_grating = 479.8960739504 * u.mm - 1 / (2 * curvature_spectrometer)
     offset_grating = 31.97628008202 * u.mm
     inclination_grating = (90 - 84.10918499306) * u.deg
-    angle_central = np.arctan2(
-        offset_grating,
-        distance_spectrometer - distance_grating,
-    )
+    angle_central = np.arctan2(offset_grating, distance_grating)
     angle_grazing = inclination_grating - angle_central
 
     # The sensor is perpendicular to the line from the origin of the grating
@@ -177,12 +187,13 @@ def design(
             position_stop=41 * u.mm,
             width=25 * u.mm,
             angle_grazing=angle_grazing.to(u.deg),
-            distance=distance_grating,
+            distance=distance_grating.to(u.mm),
             offset=offset_grating,
         ),
         sensor=magixs.optics.Sensor(
             wavelength_center=wavelength_center.to(u.AA),
             distance=480.1883704296 * u.mm,
+            timedelta_exposure=2 * u.s,
         ),
         distance_spectrometer=distance_spectrometer.to(u.mm),
         wavelength=_grid(6 * u.AA, 24 * u.AA, axis="wavelength", num=num_wavelength),
