@@ -85,7 +85,7 @@ class TestDesign:
         assert instrument.surface_spectrometer_entrance is None
         assert instrument.surface_spectrometer_mirror_1 is None
         assert instrument.surface_spectrometer_mirror_2 is None
-        assert f1.surface_object is None
+        assert not f1.surface_object.is_field_stop
 
         names = [surface.name for surface in instrument.system.surfaces]
         assert names == ["paraboloid", "hyperboloid", "grating"]
@@ -120,9 +120,9 @@ class TestDesign:
         )
         assert np.all(rays.unvignetted)
 
-        # past the object plane, which is the intersection plane of the
-        # telescope, the rays never travel backward between surfaces
-        z = rays.position.z[{system.axis_surface: slice(1, None)}]
+        # the rays start at the entrance of the telescope
+        # and never travel backward between surfaces
+        z = rays.position.z
         assert np.all(np.diff(z, axis=system.axis_surface) > 0 * u.mm)
 
         # the beam fits on the ruled area of the grating

@@ -234,24 +234,30 @@ class AbstractInstrument(
         return self.telescope_mirror.length_primary + self.position_sensor.z
 
     @property
-    def surface_object(self) -> None | optika.surfaces.Surface:
+    def surface_object(self) -> optika.surfaces.Surface:
         """
-        The patch of sky which is the field stop if there is no slot,
-        or :obj:`None` if there is a slot or if :attr:`field_half_width` is
-        not given.
+        The plane from which the rays start, at the entrance of the
+        telescope, so that they travel forward to reach its mirror.
 
+        If there is no slot, this is also the field stop:
+        the patch of sky given by :attr:`field_half_width`.
         The Sun is at infinity, so the aperture of this surface is in
         direction cosines instead of lengths.
         """
+        aperture = None
         half_width = self.field_half_width
-        if self.slot is not None or half_width is None:
-            return None
+        is_field_stop = self.slot is None and half_width is not None
+        if is_field_stop:
+            aperture = optika.apertures.RectangularAperture(
+                half_width=np.sin(half_width).to(u.dimensionless_unscaled),
+            )
         return optika.surfaces.Surface(
             name="sun",
-            aperture=optika.apertures.RectangularAperture(
-                half_width=np.sin(half_width).to(u.dimensionless_unscaled),
+            aperture=aperture,
+            is_field_stop=is_field_stop,
+            transformation=na.transformations.Cartesian3dTranslation(
+                z=-self.telescope_mirror.length_primary,
             ),
-            is_field_stop=True,
         )
 
     @property
