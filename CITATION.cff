@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "If you use magixs in your research, please cite it using these metadata."
+type: software
+title: magixs
+abstract: >-
+  A Python library for modeling the Marshall Grazing Incidence X-ray
+  Spectrometer (MaGIXS), a sounding rocket experiment which captures
+  spatially resolved spectra of the solar corona in soft X-rays. It includes
+  an optical model of each flight of the instrument, built on optika and
+  named-arrays.
+authors:
+  - family-names: Smart
+    given-names: Roy T.
+    orcid: "https://orcid.org/0000-0002-9997-5515"
+repository-code: "https://github.com/sun-data/magixs"
+url: "https://magixs.readthedocs.io"
+license: BSD-3-Clause
+keywords:
+  - X-ray spectroscopy
+  - grazing-incidence optics
+  - sounding rockets
+  - solar physics
