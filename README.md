@@ -6,6 +6,7 @@
 [![Ruff](https://github.com/sun-data/magixs/actions/workflows/ruff.yml/badge.svg)](https://github.com/sun-data/magixs/actions/workflows/ruff.yml)
 [![Documentation Status](https://readthedocs.org/projects/magixs/badge/?version=latest)](https://magixs.readthedocs.io/en/latest/?badge=latest)
 [![PyPI version](https://badge.fury.io/py/magixs.svg)](https://badge.fury.io/py/magixs)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25314338.svg)](https://doi.org/10.5281/zenodo.25314338)
 
 A Python library for modeling the Marshall Grazing Incidence X-ray
 Spectrometer (MaGIXS), a sounding rocket experiment led by the
@@ -43,14 +44,23 @@ pip install magixs
 If you use magixs in your research, please cite it.
 The citation metadata is kept in [`CITATION.cff`](https://github.com/sun-data/magixs/blob/main/CITATION.cff),
 which the "Cite this repository" button on GitHub can export as BibTeX or APA.
+
+Every release of magixs is archived on Zenodo with its own DOI.
+The concept DOI, [10.5281/zenodo.25314338](https://doi.org/10.5281/zenodo.25314338),
+always resolves to the latest version,
+and the Zenodo page lists the DOI of every version.
 Please include the version of magixs that you used,
 which is given by `importlib.metadata.version("magixs")`.
+The BibTeX entry below uses the concept DOI.
+To cite a specific version instead,
+replace `doi` with the DOI of that version.
 
 ```bibtex
 @software{magixs,
   author = {Smart, Roy T.},
   title = {magixs},
   version = {X.Y.Z},
+  doi = {10.5281/zenodo.25314338},
   url = {https://github.com/sun-data/magixs},
 }
 ```
