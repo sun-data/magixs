@@ -21,12 +21,11 @@ in which the telescope fed the grating directly.
 Installation
 ============
 
-This package is not yet published to PyPI,
-but it can be installed from GitHub using pip.
+This package is available on PyPI and can be installed using pip.
 
 .. code-block::
 
-    pip install git+https://github.com/sun-data/magixs.git
+    pip install magixs
 
 API Reference
 =============
@@ -38,6 +37,27 @@ API Reference
 
     magixs
 
+
+Citation
+========
+
+If you use :mod:`magixs` in your research, please cite it.
+The citation metadata is kept in
+`CITATION.cff <https://github.com/sun-data/magixs/blob/main/CITATION.cff>`_,
+which the "Cite this repository" button on the
+`GitHub page <https://github.com/sun-data/magixs>`_
+can export as BibTeX or APA.
+Please include the version of :mod:`magixs` that you used,
+which is given by ``importlib.metadata.version("magixs")``.
+
+.. code-block:: bibtex
+
+    @software{magixs,
+      author = {Smart, Roy T.},
+      title = {magixs},
+      version = {X.Y.Z},
+      url = {https://github.com/sun-data/magixs},
+    }
 
 References
 ==========
