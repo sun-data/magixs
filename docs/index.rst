@@ -47,8 +47,17 @@ The citation metadata is kept in
 which the "Cite this repository" button on the
 `GitHub page <https://github.com/sun-data/magixs>`_
 can export as BibTeX or APA.
+
+Every release of :mod:`magixs` is archived on Zenodo with its own DOI.
+The concept DOI,
+`10.5281/zenodo.25314338 <https://doi.org/10.5281/zenodo.25314338>`_,
+always resolves to the latest version,
+and the Zenodo page lists the DOI of every version.
 Please include the version of :mod:`magixs` that you used,
 which is given by ``importlib.metadata.version("magixs")``.
+The BibTeX entry below uses the concept DOI.
+To cite a specific version instead,
+replace ``doi`` with the DOI of that version.
 
 .. code-block:: bibtex
 
@@ -56,6 +65,7 @@ which is given by ``importlib.metadata.version("magixs")``.
       author = {Smart, Roy T.},
       title = {magixs},
       version = {X.Y.Z},
+      doi = {10.5281/zenodo.25314338},
       url = {https://github.com/sun-data/magixs},
     }
 
