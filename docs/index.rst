@@ -27,6 +27,16 @@ This package is available on PyPI and can be installed using pip.
 
     pip install magixs
 
+Tutorials
+=========
+
+Step-by-step examples of how to use this package.
+
+.. toctree::
+    :maxdepth: 1
+
+    tutorials/point-spread-function
+
 API Reference
 =============
 
