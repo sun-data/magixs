@@ -18,11 +18,8 @@ classifiers = [
 dependencies = [
     "astropy",
     "named-arrays~=2.15",
-    # The PSF tutorial needs `rayfunction_from_pupil_vertices`, which is not in a
-    # release of optika yet. Go back to a version specifier once it is, since PyPI
-    # does not accept a package which depends on a URL.
-    "optika @ git+https://github.com/sun-data/optika@main",
-    "msfc-ccd~=1.2",
+    "optika~=4.0",
+    "msfc-ccd~=1.2.2",
 ]
 dynamic = ["version"]
 
