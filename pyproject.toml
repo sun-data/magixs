@@ -18,8 +18,8 @@ classifiers = [
 dependencies = [
     "astropy",
     "named-arrays~=2.15",
-    "optika~=3.11",
-    "msfc-ccd~=1.2",
+    "optika~=4.0",
+    "msfc-ccd~=1.2.2",
 ]
 dynamic = ["version"]
 
@@ -36,6 +36,7 @@ doc = [
     "pydata-sphinx-theme",
     "ipykernel",
     "jupyter-sphinx",
+    "nbsphinx",
     "sphinx-favicon",
 ]
 
