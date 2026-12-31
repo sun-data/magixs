@@ -41,8 +41,11 @@ def design(
     grating, which the beam leaves a few arcminutes from the axis.
     The field stop of this model is a patch of sky as wide across the
     dispersion as the sensor is tall, and 15 arcminutes in half-width along
-    the dispersion, which is where no ray from the sky reaches the sensor
-    of this model.
+    the dispersion.
+    In this model the light ends about 11 arcminutes from the axis on one
+    side along the dispersion, and about 17 arcminutes from it on the other,
+    so the field stop cuts off the last few percent of the light on that
+    side.
 
     Parameters
     ----------
