@@ -36,6 +36,7 @@ Step-by-step examples of how to use this package.
     :maxdepth: 1
 
     tutorials/point-spread-function
+    tutorials/vignetting
 
 API Reference
 =============
