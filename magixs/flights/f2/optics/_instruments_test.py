@@ -53,6 +53,37 @@ def _trace(
     return rays.outputs
 
 
+def _area_effective(
+    instrument: magixs.optics.Instrument,
+    wavelength: u.Quantity | na.AbstractScalar,
+) -> u.Quantity | na.AbstractScalar:
+    """
+    The effective area of an instrument at the center of its field.
+
+    Parameters
+    ----------
+    instrument
+        The instrument to trace rays through.
+    wavelength
+        The wavelengths of the rays.
+    """
+    axis = ("pupil_azimuth", "pupil_radius")
+    rays = instrument.system.rayfunction_from_pupil_vertices(
+        wavelength=wavelength,
+        field=na.Cartesian2dVectorArray(0, 0) * u.arcmin,
+        pupil=na.Cartesian2dVectorLinearSpace(
+            start=-1,
+            stop=1,
+            axis=na.Cartesian2dVectorArray(*axis),
+            num=32,
+        ),
+        axis_pupil=axis,
+        normalized_field=False,
+    )
+    rays = rays.outputs
+    return (rays.intensity * rays.unvignetted).sum(axis).to(u.cm**2)
+
+
 def test_system_invalid() -> None:
     """
     An instrument with no field stop, or with a slot in front of which the
@@ -88,7 +119,13 @@ class TestDesign:
         assert not f1.surface_object.is_field_stop
 
         names = [surface.name for surface in instrument.system.surfaces]
-        assert names == ["paraboloid", "hyperboloid", "grating"]
+        assert names == [
+            "entrance filter",
+            "paraboloid",
+            "hyperboloid",
+            "grating",
+            "focal plane filter",
+        ]
         assert instrument.system.object.is_field_stop
 
         mirror = instrument.telescope_mirror
@@ -126,8 +163,10 @@ class TestDesign:
         assert np.all(np.diff(z, axis=system.axis_surface) > 0 * u.mm)
 
         # the beam fits on the ruled area of the grating
-        grating = system.surfaces[~0]
-        index_grating = {system.axis_surface: ~1}
+        names = [surface.name for surface in system.surfaces_all]
+        index = names.index("grating")
+        grating = system.surfaces_all[index]
+        index_grating = {system.axis_surface: index}
         position_grating = rays.position[index_grating]
         position_grating = grating.transformation.inverse(position_grating)
         assert np.all(position_grating.x > instrument.grating.position_start)
@@ -210,6 +249,16 @@ class TestDesign:
         axis = ("pupil_azimuth", "pupil_radius")
         fraction = rays.unvignetted[center].mean(axis)
         assert np.all(fraction > 0.8)
+
+    def test_area_effective(self, instrument: magixs.optics.Instrument):
+        """
+        Compare the effective area at 12.25 Angstroms to the 0.021 square
+        centimeters predicted by Champey et al. (2023), with the telescope
+        mirror reflecting the 0.4 of what its coating should which
+        Athiray et al. (2021) measured on the first flight.
+        """
+        result = 0.4 * _area_effective(instrument, 12.25 * u.AA)
+        assert np.isclose(result, 0.021 * u.cm**2, rtol=0.25)
 
     def test_plate_scale_system(self, instrument: magixs.optics.Instrument):
         """

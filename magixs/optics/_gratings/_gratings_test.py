@@ -1,3 +1,4 @@
+import dataclasses
 import pytest
 import numpy as np
 import astropy.units as u
@@ -62,3 +63,38 @@ class TestGrating:
         normal = result.sag.normal(position)
         spacing = result.rulings.spacing_(position, normal).length
         assert np.isclose(spacing, grating.spacing)
+
+    def test_efficiency_measured(self, grating: magixs.optics.Grating):
+        """
+        A grating with a measured efficiency diffracts that fraction of the
+        light, interpolated between the measurements.
+        """
+        wavelength = na.ScalarArray([10, 20] * u.AA, axes="wavelength")
+        efficiency = na.ScalarArray(np.array([0.1, 0.2]), axes="wavelength")
+        grating = dataclasses.replace(
+            grating,
+            efficiency_measured=na.FunctionArray(
+                inputs=na.SpectralDirectionalVectorArray(
+                    wavelength=wavelength,
+                    direction=88 * u.deg,
+                ),
+                outputs=efficiency,
+            ),
+        )
+        rulings = grating.surface.rulings
+        assert isinstance(rulings, optika.rulings.MeasuredRulings)
+        angle = grating.angle_grazing
+        rays = optika.rays.RayVectorArray(
+            wavelength=15 * u.AA,
+            position=na.Cartesian3dVectorArray() * u.mm,
+            direction=na.Cartesian3dVectorArray(
+                x=np.cos(angle),
+                y=0,
+                z=np.sin(angle),
+            ),
+        )
+        result = rulings.efficiency(
+            rays=rays,
+            normal=na.Cartesian3dVectorArray(0, 0, -1),
+        )
+        assert np.isclose(result, 0.15)

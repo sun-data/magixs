@@ -93,6 +93,15 @@ class AbstractGrating(
         """
 
     @property
+    @abc.abstractmethod
+    def efficiency_measured(self) -> None | na.FunctionArray:
+        """
+        The measured fraction of the light which is diffracted into
+        :attr:`diffraction_order`, as a function of wavelength and of the
+        angle of incidence.
+        """
+
+    @property
     def _material(self) -> optika.materials.AbstractMaterial:
         material = self.material
         if material is None:
@@ -147,13 +156,29 @@ class AbstractGrating(
                     x=(x_start + x_stop) / 2,
                 ),
             ),
-            rulings=optika.rulings.Rulings(
-                spacing=optika.rulings.Polynomial1dRulingSpacing(
-                    coefficients=self.coefficients_spacing,
-                    normal=na.Cartesian3dVectorArray(1, 0, 0),
-                ),
+            rulings=self._rulings,
+        )
+
+    @property
+    def _rulings(self) -> optika.rulings.AbstractRulings:
+        """
+        The rulings of the grating, with their measured efficiency if there
+        is one and with a perfect efficiency otherwise.
+        """
+        spacing = optika.rulings.Polynomial1dRulingSpacing(
+            coefficients=self.coefficients_spacing,
+            normal=na.Cartesian3dVectorArray(1, 0, 0),
+        )
+        efficiency_measured = self.efficiency_measured
+        if efficiency_measured is None:
+            return optika.rulings.Rulings(
+                spacing=spacing,
                 diffraction_order=self.diffraction_order,
-            ),
+            )
+        return optika.rulings.MeasuredRulings(
+            spacing=spacing,
+            diffraction_order=self.diffraction_order,
+            efficiency_measured=efficiency_measured,
         )
 
 
@@ -228,4 +253,16 @@ class Grating(
     """
     The material of the grating.
     If :obj:`None`, the default, a perfect :class:`optika.materials.Mirror`.
+    """
+
+    efficiency_measured: None | na.FunctionArray = None
+    """
+    The measured fraction of the light which is diffracted into
+    :attr:`diffraction_order`, as a function of wavelength and of the angle
+    of incidence, in the form taken by
+    :class:`optika.rulings.MeasuredRulings`.
+    A measurement of a coated grating includes the reflectivity of the
+    coating, so :attr:`material` should then be left as a perfect mirror.
+    If :obj:`None`, the default, all of the light is diffracted into
+    :attr:`diffraction_order`.
     """

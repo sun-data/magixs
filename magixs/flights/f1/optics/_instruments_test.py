@@ -53,6 +53,37 @@ def _trace(
     return rays.outputs
 
 
+def _area_effective(
+    instrument: magixs.optics.Instrument,
+    wavelength: u.Quantity | na.AbstractScalar,
+) -> u.Quantity | na.AbstractScalar:
+    """
+    The effective area of an instrument at the center of its field.
+
+    Parameters
+    ----------
+    instrument
+        The instrument to trace rays through.
+    wavelength
+        The wavelengths of the rays.
+    """
+    axis = ("pupil_azimuth", "pupil_radius")
+    rays = instrument.system.rayfunction_from_pupil_vertices(
+        wavelength=wavelength,
+        field=na.Cartesian2dVectorArray(0, 0) * u.arcmin,
+        pupil=na.Cartesian2dVectorLinearSpace(
+            start=-1,
+            stop=1,
+            axis=na.Cartesian2dVectorArray(*axis),
+            num=32,
+        ),
+        axis_pupil=axis,
+        normalized_field=False,
+    )
+    rays = rays.outputs
+    return (rays.intensity * rays.unvignetted).sum(axis).to(u.cm**2)
+
+
 def test_design_single() -> None:
     """
     A default grid with one point along every axis must be the center of
@@ -145,8 +176,10 @@ class TestDesign:
         assert np.all(np.diff(z, axis=system.axis_surface) > 0 * u.mm)
 
         # the beam fits on the ruled area of the grating
-        grating = system.surfaces[~0]
-        index_grating = {system.axis_surface: ~1}
+        names = [surface.name for surface in system.surfaces_all]
+        index = names.index("grating")
+        grating = system.surfaces_all[index]
+        index_grating = {system.axis_surface: index}
         position_grating = rays.position[index_grating]
         position_grating = grating.transformation.inverse(position_grating)
         assert np.all(position_grating.x > instrument.grating.position_start)
@@ -229,6 +262,61 @@ class TestDesign:
         axis = ("pupil_azimuth", "pupil_radius")
         fraction = rays.unvignetted[center].mean(axis)
         assert np.all(fraction > 0.8)
+
+    def test_filters(self, instrument: magixs.optics.Instrument):
+        """
+        The light passes the entrance filter first and the focal plane
+        filter last, and each is 10 mm in front of the optic behind it.
+        """
+        system = instrument.system
+        names = [surface.name for surface in system.surfaces]
+        assert names[0] == "entrance filter"
+        assert names[~0] == "focal plane filter"
+        rays = _trace(
+            instrument=instrument,
+            wavelength=15 * u.AA,
+            field=na.Cartesian2dVectorArray(0, 0) * u.arcmin,
+        )
+        position = rays.position.mean(("radius", "azimuth"))
+        position_entrance = position[{system.axis_surface: 1}]
+        position_focal_plane = position[{system.axis_surface: ~1}]
+        position_sensor = position[{system.axis_surface: ~0}]
+        length_primary = instrument.telescope_mirror.length_primary
+        distance = (position_sensor - position_focal_plane).length
+        assert np.isclose(position_entrance.z, -length_primary - 10 * u.mm)
+        assert np.isclose(distance, 10 * u.mm, rtol=1e-3)
+
+    def test_filters_optional(self, instrument: magixs.optics.Instrument):
+        """
+        Without filters, the rays start at the entrance of the telescope
+        and more of the light reaches the sensor.
+        """
+        bare = dataclasses.replace(
+            instrument,
+            filter_entrance=None,
+            filter_focal_plane=None,
+        )
+        system = bare.system
+        names = [surface.name for surface in system.surfaces]
+        assert "entrance filter" not in names
+        assert "focal plane filter" not in names
+        assert bare.surface_filter_entrance is None
+        assert bare.surface_filter_focal_plane is None
+        length_primary = bare.telescope_mirror.length_primary
+        assert np.all(system.object.transformation.vector.z == -length_primary)
+        wavelength = 15 * u.AA
+        assert _area_effective(bare, wavelength) > _area_effective(
+            instrument, wavelength
+        )
+
+    def test_area_effective(self, instrument: magixs.optics.Instrument):
+        """
+        Compare the effective area at 12.25 Angstroms to the 0.005 square
+        centimeters measured by Athiray et al. (2021), who found that the
+        mirrors reflect 0.216 of what their coatings should.
+        """
+        result = 0.216 * _area_effective(instrument, 12.25 * u.AA)
+        assert np.isclose(result, 0.005 * u.cm**2, rtol=0.2)
 
     def test_coatings(self, instrument: magixs.optics.Instrument):
         """

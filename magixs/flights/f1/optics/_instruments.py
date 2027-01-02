@@ -1,6 +1,7 @@
 import astropy.units as u
 import numpy as np
 import named_arrays as na
+import optika
 import magixs
 
 __all__ = [
@@ -59,14 +60,173 @@ def _grid(
     return na.linspace(start, stop, axis=axis, num=num)
 
 
+def _material_mirror() -> optika.materials.MultilayerMirror:
+    """
+    The coating of the telescope mirror and of the spectrometer mirrors.
+
+    The mirrors are replicated in a nickel alloy and coated with iridium,
+    10 nm thick according to :cite:t:`Champey2022` (their Table 1),
+    with a roughness of 0.5 nm :cite:p:`Athiray2021`.
+    :cite:t:`Athiray2021` give a thickness of 40 nm instead,
+    which reflects the same within a percent at these grazing angles.
+    """
+    return optika.materials.MultilayerMirror(
+        layers=optika.materials.Layer(
+            chemical="Ir",
+            thickness=10 * u.nm,
+            interface=optika.materials.profiles.ErfInterfaceProfile(
+                width=0.5 * u.nm,
+            ),
+            kwargs_plot=dict(
+                color="tab:orange",
+                alpha=0.5,
+            ),
+        ),
+        substrate=optika.materials.Layer(
+            chemical="Ni",
+            thickness=1 * u.mm,
+            kwargs_plot=dict(
+                color="gray",
+                alpha=0.5,
+            ),
+        ),
+    )
+
+
+def _layer_aluminum() -> optika.materials.Layer:
+    """
+    The aluminum film of both filters, 150 nm thick
+    :cite:p:`Champey2022`.
+    """
+    return optika.materials.Layer(
+        chemical="Al",
+        thickness=150 * u.nm,
+        kwargs_plot=dict(
+            color="lightgray",
+        ),
+    )
+
+
+def _layer_oxide(thickness: u.Quantity) -> optika.materials.Layer:
+    """
+    A layer of the oxide which grows on the aluminum of the filters.
+
+    Parameters
+    ----------
+    thickness
+        The thickness of the layer.
+    """
+    return optika.materials.Layer(
+        chemical=optika.chemicals.Chemical(
+            formula="Al2O3",
+            is_amorphous=True,
+        ),
+        thickness=thickness,
+        kwargs_plot=dict(
+            color="gray",
+        ),
+    )
+
+
+def _filter_entrance() -> magixs.optics.Filter:
+    """
+    The filter in front of the telescope: 150 nm of aluminum on a nickel
+    mesh with 70 lines per inch :cite:p:`Champey2022`.
+
+    :cite:t:`Athiray2021` assume that the aluminum of each filter has
+    10 nm of oxide, which is divided here between its two faces.
+    Neither the fraction of the light which the mesh passes nor the
+    position of the filter is published, so the mesh passes the 82% which
+    is usual for a mesh of this pitch, and the filter is 10 mm in front of
+    the telescope, which has no effect on its transmission.
+    """
+    return magixs.optics.Filter(
+        material=optika.materials.ThinFilmFilter(
+            layer=_layer_aluminum(),
+            layer_oxide=_layer_oxide(5 * u.nm),
+            mesh=optika.materials.meshes.Mesh(
+                chemical="Ni",
+                efficiency=0.82,
+                pitch=70 / u.imperial.inch,
+            ),
+        ),
+        distance=10 * u.mm,
+    )
+
+
+def _filter_focal_plane() -> magixs.optics.Filter:
+    """
+    The filter in front of the sensor: 150 nm of aluminum on 200 nm of
+    polyimide :cite:p:`Champey2022`.
+
+    :cite:t:`Athiray2021` assume that the aluminum of each filter has
+    10 nm of oxide, which is all on its one bare face here.
+    The position of the filter is not published, so it is 10 mm in front
+    of the sensor, which has no effect on its transmission.
+    """
+    return magixs.optics.Filter(
+        material=optika.materials.MultilayerFilm(
+            layers=[
+                _layer_oxide(10 * u.nm),
+                _layer_aluminum(),
+                optika.materials.Layer(
+                    chemical=magixs.optics.Polyimide(),
+                    thickness=200 * u.nm,
+                    kwargs_plot=dict(
+                        color="tab:brown",
+                        alpha=0.5,
+                    ),
+                ),
+            ],
+        ),
+        distance=10 * u.mm,
+    )
+
+
+def _efficiency_grating() -> na.FunctionArray:
+    """
+    The measured fraction of the light which the grating diffracts into
+    the first order.
+
+    The efficiency of the coated grating was measured at a grazing angle
+    of 2 degrees at seven wavelengths from 10 to 25 Angstroms
+    :cite:p:`Athiray2021`.
+    The values are not tabulated, so these were read from their Figure 11,
+    to within about 0.002.
+    There is no measurement below 10 Angstroms, where the efficiency falls
+    steeply, so the theoretical curve of the same figure is used there,
+    scaled to meet the measurement at 10 Angstroms.
+    """
+    wavelength_theory = [6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0, 9.5, 10.0]
+    efficiency_theory = [0.0, 0.015, 0.052, 0.098, 0.135, 0.163, 0.183, 0.193, 0.199]
+    wavelength_measured = [10.0, 12.5, 15.0, 17.5, 20.0, 22.5, 25.0]
+    efficiency_measured = [0.106, 0.141, 0.152, 0.145, 0.140, 0.132, 0.124]
+
+    scale = efficiency_measured[0] / efficiency_theory[~0]
+    efficiency_extended = [scale * e for e in efficiency_theory[:~0]]
+
+    return na.FunctionArray(
+        inputs=na.SpectralDirectionalVectorArray(
+            wavelength=na.ScalarArray(
+                ndarray=(wavelength_theory[:~0] + wavelength_measured) * u.AA,
+                axes="wavelength",
+            ),
+            direction=(90 - 2) * u.deg,
+        ),
+        outputs=na.ScalarArray(
+            ndarray=np.array(efficiency_extended + efficiency_measured),
+            axes="wavelength",
+        ),
+    )
+
+
 def design(
     num_wavelength: int = 5,
     num_field: int = 5,
     num_pupil: int = 21,
 ) -> magixs.optics.Instrument:
     """
-    The optical design of the instrument for the first flight, with perfect
-    mirrors and a perfect grating.
+    The optical design of the instrument for the first flight.
 
     The figure and the position of every optic are those of the Zemax model
     of the instrument, with two exceptions.
@@ -78,6 +238,15 @@ def design(
     The exposure time is the 2 second cadence of the flight,
     since the sensor was read out in frame-transfer mode with no gap
     between the images :cite:p:`Savage2023`.
+
+    The mirrors have the iridium coating and the filters have the films
+    described by :cite:t:`Champey2022`, with optical constants from
+    :cite:t:`Windt1998`, and the grating has the first-order efficiency
+    measured by :cite:t:`Athiray2021`.
+    These are the values of the design:
+    :cite:t:`Athiray2021` measured the mirrors to reflect less than their
+    coating should, by a factor of 0.4 for the telescope and 0.54 for the
+    pair of spectrometer mirrors, which this model does not include.
 
     Parameters
     ----------
@@ -163,8 +332,13 @@ def design(
         np.cos(angle_grazing) - np.cos(angle_sensor)
     )
 
+    material_mirror = _material_mirror()
+
     return magixs.optics.Instrument(
+        filter_entrance=_filter_entrance(),
+        filter_focal_plane=_filter_focal_plane(),
         telescope_mirror=magixs.optics.TelescopeMirror(
+            material=material_mirror,
             focal_length=focal_length.to(u.mm),
             radius=radius_telescope,
             length_primary=120 * u.mm,
@@ -176,6 +350,7 @@ def design(
             half_width=na.Cartesian2dVectorArray(3.84, 10.6) * u.mm / 2,
         ),
         spectrometer_mirror=magixs.optics.SpectrometerMirror(
+            material=material_mirror,
             radius_min=radius_spectrometer_min,
             radius_max=radius_spectrometer_max,
             length=length_spectrometer.to(u.mm),
@@ -183,6 +358,7 @@ def design(
         grating=magixs.optics.Grating(
             coefficients_spacing=coefficients_spacing,
             diffraction_order=1,
+            efficiency_measured=_efficiency_grating(),
             position_start=-32 * u.mm,
             position_stop=41 * u.mm,
             width=25 * u.mm,

@@ -15,8 +15,7 @@ def design(
     num_pupil: int = 21,
 ) -> magixs.optics.Instrument:
     """
-    The optical design of the instrument for the second flight, with perfect
-    mirrors and a perfect grating.
+    The optical design of the instrument for the second flight.
 
     The second flight reused the telescope mirror and the grating of the
     first flight, with a new sensor of the same design,
@@ -35,6 +34,10 @@ def design(
 
     The exposure time is that of the first flight,
     since no published value for the second flight was found.
+    The coating of the telescope mirror, the efficiency of the grating and
+    both filters are also those of the first flight,
+    see :func:`magixs.flights.f1.optics.design`,
+    since nothing published says that the filters were changed.
 
     With no slot, the field of view is limited across the dispersion by the
     height of the sensor and along the dispersion by the length of the

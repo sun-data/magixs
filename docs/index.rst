@@ -37,6 +37,7 @@ Step-by-step examples of how to use this package.
 
     tutorials/point-spread-function
     tutorials/vignetting
+    tutorials/effective-area
 
 API Reference
 =============
