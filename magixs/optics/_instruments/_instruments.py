@@ -6,6 +6,7 @@ import astropy.units as u
 import numpy as np
 import named_arrays as na
 import optika
+from .._filters import AbstractFilter
 from .._telescope_mirrors import AbstractTelescopeMirror
 from .._slots import AbstractSlot
 from .._spectrometer_mirrors import AbstractSpectrometerMirror
@@ -69,6 +70,22 @@ class AbstractInstrument(
     def sensor(self) -> Sensor:
         """
         A model of the CCD sensor.
+        """
+
+    @property
+    @abc.abstractmethod
+    def filter_entrance(self) -> None | AbstractFilter:
+        """
+        A model of the filter in front of the telescope.
+        If :obj:`None`, there is no entrance filter.
+        """
+
+    @property
+    @abc.abstractmethod
+    def filter_focal_plane(self) -> None | AbstractFilter:
+        """
+        A model of the filter in front of the sensor.
+        If :obj:`None`, there is no focal plane filter.
         """
 
     @property
@@ -243,7 +260,13 @@ class AbstractInstrument(
         the patch of sky given by :attr:`field_half_width`.
         The Sun is at infinity, so the aperture of this surface is in
         direction cosines instead of lengths.
+
+        If there is an entrance filter, this plane is as far in front of
+        the filter as the filter is in front of the telescope.
         """
+        z = -self.telescope_mirror.length_primary
+        if self.filter_entrance is not None:
+            z = z - 2 * self.filter_entrance.distance
         aperture = None
         half_width = self.field_half_width
         is_field_stop = self.slot is None and half_width is not None
@@ -256,7 +279,24 @@ class AbstractInstrument(
             aperture=aperture,
             is_field_stop=is_field_stop,
             transformation=na.transformations.Cartesian3dTranslation(
-                z=-self.telescope_mirror.length_primary,
+                z=z,
+            ),
+        )
+
+    @property
+    def surface_filter_entrance(self) -> None | optika.surfaces.Surface:
+        """
+        The entrance filter, moved in front of the telescope,
+        or :obj:`None` if there is no entrance filter.
+        """
+        if self.filter_entrance is None:
+            return None
+        z = -self.telescope_mirror.length_primary - self.filter_entrance.distance
+        return dataclasses.replace(
+            self.filter_entrance.surface,
+            name="entrance filter",
+            transformation=na.transformations.Cartesian3dTranslation(
+                z=z,
             ),
         )
 
@@ -366,6 +406,39 @@ class AbstractInstrument(
         )
 
     @property
+    def surface_filter_focal_plane(self) -> None | optika.surfaces.Surface:
+        """
+        The focal plane filter, parallel to the sensor and in front of it,
+        or :obj:`None` if there is no focal plane filter.
+        """
+        if self.filter_focal_plane is None:
+            return None
+        angle = self.angle_diffracted(self.sensor.wavelength_center)
+        direction = na.Cartesian3dVectorArray(
+            x=np.sin(angle),
+            y=0 * np.sin(angle),
+            z=np.cos(angle),
+        )
+        position = self.position_sensor
+        position = position - self.filter_focal_plane.distance * direction
+        return dataclasses.replace(
+            self.filter_focal_plane.surface,
+            name="focal plane filter",
+            transformation=na.transformations.TransformationList(
+                [
+                    na.transformations.Cartesian3dRotationY(
+                        angle=angle,
+                    ),
+                    na.transformations.Cartesian3dTranslation(
+                        x=position.x,
+                        y=position.y,
+                        z=position.z,
+                    ),
+                ]
+            ),
+        )
+
+    @property
     def surface_sensor(self) -> optika.sensors.ImagingSensor:
         """
         The sensor, perpendicular to the central ray of the wavelength which
@@ -422,7 +495,10 @@ class AbstractInstrument(
                 "an instrument without a slot has no field stop, "
                 "set `field_half_width` to the half-width of the field of view."
             )
-        surfaces = [*self.telescope_mirror.surfaces]
+        surfaces = []
+        if self.filter_entrance is not None:
+            surfaces.append(self.surface_filter_entrance)
+        surfaces += self.telescope_mirror.surfaces
         if self.slot is not None:
             surfaces.append(self.surface_slot)
         if self.spectrometer_mirror is not None:
@@ -432,6 +508,8 @@ class AbstractInstrument(
                 self.surface_spectrometer_mirror_2,
             ]
         surfaces.append(self.surface_grating)
+        if self.filter_focal_plane is not None:
+            surfaces.append(self.surface_filter_focal_plane)
         return optika.systems.SequentialSystem(
             object=self.surface_object,
             surfaces=surfaces,
@@ -465,6 +543,9 @@ class Instrument(
     On the second flight there is no slot and there are no spectrometer
     mirrors: the grating is in the converging beam of the telescope,
     and the sensor records an image of the Sun in every spectral line.
+
+    A thin-film filter in front of the telescope and another in front of
+    the sensor block the visible and ultraviolet light of the Sun.
 
     The optic axis is the :math:`z` axis, and the origin is the center of
     the intersection plane of the telescope.
@@ -500,6 +581,18 @@ class Instrument(
     A model of the two spectrometer mirrors, which are identical.
     If :obj:`None`, there are no spectrometer mirrors and the telescope
     feeds the grating directly.
+    """
+
+    filter_entrance: None | AbstractFilter = None
+    """
+    A model of the filter in front of the telescope.
+    If :obj:`None`, there is no entrance filter.
+    """
+
+    filter_focal_plane: None | AbstractFilter = None
+    """
+    A model of the filter in front of the sensor.
+    If :obj:`None`, there is no focal plane filter.
     """
 
     distance_spectrometer: u.Quantity | na.AbstractScalar = 0 * u.mm
